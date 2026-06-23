@@ -51,3 +51,28 @@ CREATE OR REPLACE TRIGGER on_auth_user_created_give_credits
   AFTER INSERT ON auth.users
   FOR EACH ROW
   EXECUTE FUNCTION public.handle_new_user_credits();
+
+-- 8. 创建扣除点数的 RPC 函数（返回 true 成功 / false 点数不足）
+CREATE OR REPLACE FUNCTION public.deduct_credit(p_user_id UUID)
+RETURNS BOOLEAN AS $$
+DECLARE
+  affected_rows INTEGER;
+BEGIN
+  UPDATE public.ai_images_creator_credits
+  SET credits = credits - 1
+  WHERE user_id = p_user_id AND credits > 0;
+  
+  GET DIAGNOSTICS affected_rows = ROW_COUNT;
+  RETURN affected_rows > 0;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- 9. 创建增加点数的 RPC 函数（退款场景，一次加1点）
+CREATE OR REPLACE FUNCTION public.add_credit(p_user_id UUID)
+RETURNS VOID AS $$
+BEGIN
+  UPDATE public.ai_images_creator_credits
+  SET credits = credits + 1
+  WHERE user_id = p_user_id;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;

@@ -1,11 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { ImageIcon, Coins, Plus, Send, Loader2, Download, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+
+interface HistoryItem {
+  id: string;
+  user_id: string;
+  prompt: string;
+  image_urls: string[];
+  model: string;
+  created_at: string;
+}
 
 export default function ProtectedPage() {
   const [prompt, setPrompt] = useState("");
@@ -14,7 +23,37 @@ export default function ProtectedPage() {
   const [error, setError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0);
-  const points = 5;
+  const [credits, setCredits] = useState<number | null>(null);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+
+  // 加载点数和历史记录
+  const fetchData = useCallback(async () => {
+    try {
+      const [creditsRes, historyRes] = await Promise.all([
+        fetch("/api/credits"),
+        fetch("/api/history"),
+      ]);
+
+      if (creditsRes.ok) {
+        const creditsData = await creditsRes.json();
+        setCredits(creditsData.credits);
+      }
+
+      if (historyRes.ok) {
+        const historyData = await historyRes.json();
+        setHistory(historyData.history || []);
+      }
+    } catch (err) {
+      console.error("加载数据失败:", err);
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   const handleGenerate = async () => {
     if (!prompt.trim()) {
@@ -22,6 +61,10 @@ export default function ProtectedPage() {
       return;
     }
     if (isGenerating) return;
+    if (credits !== null && credits <= 0) {
+      setError("点数不足，请充值");
+      return;
+    }
 
     setError("");
     setIsGenerating(true);
@@ -37,12 +80,17 @@ export default function ProtectedPage() {
 
       if (!res.ok) {
         setError(data.error || "生成失败，请稍后重试");
+        // 点数可能已变化，刷新数据
+        fetchData();
         return;
       }
 
       setImages(data.images || []);
+      // 生成成功，刷新点数和历史
+      fetchData();
     } catch {
       setError("网络请求失败，请检查网络连接");
+      fetchData();
     } finally {
       setIsGenerating(false);
     }
@@ -68,7 +116,9 @@ export default function ProtectedPage() {
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex-shrink-0">
               <Coins className="w-4 h-4" />
-              <span className="text-sm font-semibold whitespace-nowrap">{points} 点</span>
+              <span className="text-sm font-semibold whitespace-nowrap">
+                {credits !== null ? `${credits} 点` : "..."}
+              </span>
             </div>
             <Button variant="outline" size="default" className="h-10 gap-1.5 flex-shrink-0">
               <Plus className="w-4 h-4" />
@@ -103,33 +153,73 @@ export default function ProtectedPage() {
         </div>
       </div>
 
-      {/* Image Gallery */}
+      {/* Latest Generation Result */}
+      {(isGenerating || images.length > 0) && (
+        <div className="mb-10">
+          <h2 className="text-lg font-semibold mb-4">生成结果</h2>
+          {isGenerating ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[1, 2, 3, 4].map((i) => (
+                <SkeletonCard key={i} />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {images.map((url, i) => (
+                <ImageCard
+                  key={i}
+                  url={url}
+                  index={i}
+                  onPreview={() => {
+                    setPreviewIndex(i);
+                    setPreviewOpen(true);
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* History Gallery */}
       <div>
-        <h2 className="text-lg font-semibold mb-4">生成结果</h2>
-        {isGenerating ? (
-          /* Skeleton loading state */
+        <h2 className="text-lg font-semibold mb-4">历史记录</h2>
+        {isLoadingHistory ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((i) => (
               <SkeletonCard key={i} />
             ))}
           </div>
-        ) : images.length > 0 ? (
-          /* Generated images */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {images.map((url, i) => (
-              <ImageCard
-                key={i}
-                url={url}
-                index={i}
-                onPreview={() => {
-                  setPreviewIndex(i);
-                  setPreviewOpen(true);
-                }}
-              />
+        ) : history.length > 0 ? (
+          <div className="space-y-8">
+            {history.map((item) => (
+              <div key={item.id}>
+                <div className="flex items-center gap-2 mb-3">
+                  <p className="text-sm text-muted-foreground truncate max-w-lg">
+                    {item.prompt}
+                  </p>
+                  <span className="text-xs text-muted-foreground/60 flex-shrink-0">
+                    {new Date(item.created_at).toLocaleString("zh-CN")}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {item.image_urls.map((url, i) => (
+                    <ImageCard
+                      key={i}
+                      url={url}
+                      index={i}
+                      onPreview={() => {
+                        setImages(item.image_urls);
+                        setPreviewIndex(i);
+                        setPreviewOpen(true);
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         ) : (
-          /* Empty state */
           <div className="max-w-sm mx-auto">
             <PlaceholderCard />
           </div>
