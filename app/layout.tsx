@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import { Providers } from "@/components/providers";
-import { FloatingHeader } from "@/components/floating-header";
 import "./globals.css";
 
 const defaultUrl = process.env.VERCEL_URL
@@ -29,7 +28,6 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.className} antialiased`}>
         <Providers>
-          <FloatingHeader />
           {children}
         </Providers>
       </body>

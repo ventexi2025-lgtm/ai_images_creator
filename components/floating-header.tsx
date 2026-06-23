@@ -6,13 +6,17 @@ import { Sheet, SheetContent, SheetFooter } from '@/components/sheet';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import type { User } from '@supabase/supabase-js';
+
+// 这些路径下不显示导航栏
+const HIDDEN_PATHS = ['/sign-in', '/auth/login', '/auth/sign-up', '/auth/forgot-password', '/auth/update-password'];
 
 export function FloatingHeader() {
 	const [open, setOpen] = React.useState(false);
 	const [user, setUser] = React.useState<User | null>(null);
 	const router = useRouter();
+	const pathname = usePathname();
 	const supabase = createClient();
 
 	React.useEffect(() => {
@@ -33,6 +37,11 @@ export function FloatingHeader() {
 		await supabase.auth.signOut();
 		router.push('/');
 	};
+
+	// 在登录/注册等认证页面隐藏导航栏（必须在所有 hooks 之后调用）
+	if (HIDDEN_PATHS.includes(pathname)) {
+		return null;
+	}
 
 	const links = [
 		{
