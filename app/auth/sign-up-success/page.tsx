@@ -12,16 +12,15 @@ export default function Page() {
       <div className="w-full max-w-sm">
         <div className="flex flex-col gap-6">
           <Card>
-            <CardHeader>
+            <CardHeader className="text-center">
               <CardTitle className="text-2xl">
-                Thank you for signing up!
+                注册成功！
               </CardTitle>
-              <CardDescription>Check your email to confirm</CardDescription>
+              <CardDescription>请查看邮箱确认账号</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-muted-foreground">
-                You&apos;ve successfully signed up. Please check your email to
-                confirm your account before signing in.
+              <p className="text-sm text-muted-foreground text-center">
+                你已成功注册。请检查邮箱并点击确认链接完成验证后即可登录。
               </p>
             </CardContent>
           </Card>

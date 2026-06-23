@@ -11,12 +11,12 @@ async function ErrorContent({
   return (
     <>
       {params?.error ? (
-        <p className="text-sm text-muted-foreground">
-          Code error: {params.error}
+        <p className="text-sm text-muted-foreground text-center">
+          错误代码：{params.error}
         </p>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          An unspecified error occurred.
+        <p className="text-sm text-muted-foreground text-center">
+          发生了一个未知错误，请稍后重试。
         </p>
       )}
     </>
@@ -33,9 +33,9 @@ export default function Page({
       <div className="w-full max-w-sm">
         <div className="flex flex-col gap-6">
           <Card>
-            <CardHeader>
+            <CardHeader className="text-center">
               <CardTitle className="text-2xl">
-                Sorry, something went wrong.
+                抱歉，出了点问题
               </CardTitle>
             </CardHeader>
             <CardContent>

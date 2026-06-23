@@ -24,12 +24,16 @@ function Hero() {
               </p>
             </div>
             <div className="flex flex-row gap-4">
-              <Button size="lg" className="gap-2">
-                立即创作 <Sparkles className="w-4 h-4" />
-              </Button>
-              <Button size="lg" className="gap-2" variant="outline">
-                了解更多 <MoveRight className="w-4 h-4" />
-              </Button>
+              <a href="/sign-in">
+                <Button size="lg" className="gap-2">
+                  立即创作 <Sparkles className="w-4 h-4" />
+                </Button>
+              </a>
+              <a href="/learn-more">
+                <Button size="lg" className="gap-2" variant="outline">
+                  了解更多 <MoveRight className="w-4 h-4" />
+                </Button>
+              </a>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-8">

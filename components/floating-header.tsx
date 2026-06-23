@@ -1,13 +1,38 @@
 'use client';
 
 import React from 'react';
-import { Grid2x2PlusIcon, MenuIcon } from 'lucide-react';
+import { Grid2x2PlusIcon, MenuIcon, LogOutIcon } from 'lucide-react';
 import { Sheet, SheetContent, SheetFooter } from '@/components/sheet';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { createClient } from '@/lib/supabase/client';
+import { useRouter } from 'next/navigation';
+import type { User } from '@supabase/supabase-js';
 
 export function FloatingHeader() {
 	const [open, setOpen] = React.useState(false);
+	const [user, setUser] = React.useState<User | null>(null);
+	const router = useRouter();
+	const supabase = createClient();
+
+	React.useEffect(() => {
+		// Check current session on mount
+		supabase.auth.getSession().then(({ data: { session } }) => {
+			setUser(session?.user ?? null);
+		});
+
+		// Listen for auth state changes
+		const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+			setUser(session?.user ?? null);
+		});
+
+		return () => subscription.unsubscribe();
+	}, []);
+
+	const handleLogout = async () => {
+		await supabase.auth.signOut();
+		router.push('/');
+	};
 
 	const links = [
 		{
@@ -49,9 +74,16 @@ export function FloatingHeader() {
 					))}
 				</div>
 				<div className="flex items-center gap-2">
-					<a href="/sign-in">
-						<Button size="sm">登录</Button>
-					</a>
+					{user ? (
+						<Button size="sm" variant="ghost" onClick={handleLogout}>
+							<LogOutIcon className="size-4" />
+							<span className="hidden sm:inline ml-1.5">退出</span>
+						</Button>
+					) : (
+						<a href="/sign-in">
+							<Button size="sm">登录</Button>
+						</a>
+					)}
 					<Sheet open={open} onOpenChange={setOpen}>
 						<Button
 							size="icon"
@@ -81,9 +113,15 @@ export function FloatingHeader() {
 								))}
 							</div>
 							<SheetFooter>
-								<a href="/sign-in">
-									<Button className="w-full">登录</Button>
-								</a>
+								{user ? (
+									<Button className="w-full" variant="outline" onClick={handleLogout}>
+										退出登录
+									</Button>
+								) : (
+									<a href="/sign-in">
+										<Button className="w-full">登录</Button>
+									</a>
+								)}
 							</SheetFooter>
 						</SheetContent>
 					</Sheet>
