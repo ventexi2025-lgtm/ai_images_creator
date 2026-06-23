@@ -1,14 +1,52 @@
 "use client";
 
 import { useState } from "react";
-import { ImageIcon, Coins, Plus, Send } from "lucide-react";
+import { ImageIcon, Coins, Plus, Send, Loader2, Download, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 export default function ProtectedPage() {
   const [prompt, setPrompt] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [images, setImages] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState(0);
   const points = 5;
+
+  const handleGenerate = async () => {
+    if (!prompt.trim()) {
+      setError("请输入提示词");
+      return;
+    }
+    if (isGenerating) return;
+
+    setError("");
+    setIsGenerating(true);
+
+    try {
+      const res = await fetch("/api/generate-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: prompt.trim() }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "生成失败，请稍后重试");
+        return;
+      }
+
+      setImages(data.images || []);
+    } catch {
+      setError("网络请求失败，请检查网络连接");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 py-8 lg:py-12">
@@ -22,7 +60,9 @@ export default function ProtectedPage() {
               placeholder="请输入你的提示词，描述你想要生成的图片..."
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleGenerate()}
               className="h-12 pr-4 text-base"
+              disabled={isGenerating}
             />
           </div>
           <div className="flex items-center gap-3">
@@ -36,11 +76,29 @@ export default function ProtectedPage() {
             </Button>
           </div>
         </div>
-        {/* Generate Button - full width below */}
+        {/* Error Message */}
+        {error && (
+          <p className="text-sm text-red-500 mt-3">{error}</p>
+        )}
+        {/* Generate Button */}
         <div className="mt-4">
-          <Button size="lg" className="gap-2 w-full h-12">
-            <Send className="w-4 h-4" />
-            生成
+          <Button
+            size="lg"
+            className="gap-2 w-full h-12"
+            onClick={handleGenerate}
+            disabled={isGenerating}
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                生成中...
+              </>
+            ) : (
+              <>
+                <Send className="w-4 h-4" />
+                生成
+              </>
+            )}
           </Button>
         </div>
       </div>
@@ -48,10 +106,144 @@ export default function ProtectedPage() {
       {/* Image Gallery */}
       <div>
         <h2 className="text-lg font-semibold mb-4">生成结果</h2>
-        <div className="max-w-sm mx-auto">
-          <PlaceholderCard />
-        </div>
+        {isGenerating ? (
+          /* Skeleton loading state */
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[1, 2, 3, 4].map((i) => (
+              <SkeletonCard key={i} />
+            ))}
+          </div>
+        ) : images.length > 0 ? (
+          /* Generated images */
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {images.map((url, i) => (
+              <ImageCard
+                key={i}
+                url={url}
+                index={i}
+                onPreview={() => {
+                  setPreviewIndex(i);
+                  setPreviewOpen(true);
+                }}
+              />
+            ))}
+          </div>
+        ) : (
+          /* Empty state */
+          <div className="max-w-sm mx-auto">
+            <PlaceholderCard />
+          </div>
+        )}
       </div>
+
+      {/* Image Preview Dialog */}
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-w-[90vw] max-h-[90vh] p-0 gap-0 border-0 bg-black/95">
+          <div className="relative w-full h-full flex items-center justify-center">
+            {/* Close button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute top-3 right-3 z-10 text-white/70 hover:text-white hover:bg-white/10 rounded-full"
+              onClick={() => setPreviewOpen(false)}
+            >
+              <X className="w-5 h-5" />
+            </Button>
+
+            {/* Image counter */}
+            <div className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-md bg-black/50 text-white text-sm">
+              {previewIndex + 1} / {images.length}
+            </div>
+
+            {/* Previous button */}
+            {images.length > 1 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="absolute left-3 top-1/2 -translate-y-1/2 z-10 text-white/70 hover:text-white hover:bg-white/10 rounded-full h-12 w-12"
+                onClick={() =>
+                  setPreviewIndex((prev) =>
+                    prev === 0 ? images.length - 1 : prev - 1
+                  )
+                }
+              >
+                <ChevronLeft className="w-7 h-7" />
+              </Button>
+            )}
+
+            {/* Image */}
+            <img
+              src={images[previewIndex]}
+              alt={`预览图片 ${previewIndex + 1}`}
+              className="max-w-full max-h-[85vh] object-contain select-none"
+            />
+
+            {/* Next button */}
+            {images.length > 1 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="absolute right-3 top-1/2 -translate-y-1/2 z-10 text-white/70 hover:text-white hover:bg-white/10 rounded-full h-12 w-12"
+                onClick={() =>
+                  setPreviewIndex((prev) =>
+                    prev === images.length - 1 ? 0 : prev + 1
+                  )
+                }
+              >
+                <ChevronRight className="w-7 h-7" />
+              </Button>
+            )}
+
+            {/* Download button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute bottom-3 right-3 z-10 text-white/70 hover:text-white hover:bg-white/10 rounded-full"
+              onClick={() => {
+                const url = images[previewIndex];
+                fetch(url)
+                  .then((r) => r.blob())
+                  .then((blob) => {
+                    const blobUrl = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = blobUrl;
+                    a.download = `generated-image-${previewIndex + 1}.png`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(blobUrl);
+                  })
+                  .catch(() => window.open(url, "_blank"));
+              }}
+            >
+              <Download className="w-5 h-5" />
+            </Button>
+
+            {/* Thumbnail navigation */}
+            {images.length > 1 && (
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-2">
+                {images.map((url, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setPreviewIndex(i)}
+                    className={`w-12 h-12 rounded-md overflow-hidden border-2 transition-all ${
+                      i === previewIndex
+                        ? "border-white scale-110"
+                        : "border-white/30 opacity-60 hover:opacity-100"
+                    }`}
+                  >
+                    <img
+                      src={url}
+                      alt={`缩略图 ${i + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -69,6 +261,42 @@ function PlaceholderCard() {
         <p className="text-xs text-muted-foreground/60 mt-1">
           输入提示词，生成你的第一张图片
         </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SkeletonCard() {
+  return (
+    <Card className="overflow-hidden">
+      <CardContent className="p-0">
+        <div className="aspect-square bg-muted animate-pulse flex items-center justify-center">
+          <Loader2 className="w-8 h-8 text-muted-foreground/30 animate-spin" />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ImageCard({ url, index, onPreview }: { url: string; index: number; onPreview: () => void }) {
+  const [isHovered, setIsHovered] = useState(false);
+
+  return (
+    <Card
+      className="overflow-hidden relative group cursor-pointer"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onClick={onPreview}
+    >
+      <CardContent className="p-0">
+        <img
+          src={url}
+          alt={`生成图片 ${index + 1}`}
+          className="w-full aspect-square object-cover"
+        />
+        {isHovered && (
+          <div className="absolute inset-0 bg-black/40 flex items-center justify-center transition-opacity" />
+        )}
       </CardContent>
     </Card>
   );
